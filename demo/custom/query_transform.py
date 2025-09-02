@@ -1,6 +1,7 @@
 from typing import List, Optional
 from llama_index.core.llms.llm import LLM
 from llama_index.core import QueryBundle, PromptTemplate
+from custom.template import *
 
 
 class QueryTransformer:
@@ -32,42 +33,30 @@ class QueryTransformer:
     async def hyde_transform(self, query: str) -> str:
         """HyDE策略：生成假设答案，然后基于答案进行检索"""
         hyde_prompt = PromptTemplate(
-            """基于以下问题，生成一个假设性的答案。这个答案应该包含相关的技术细节和解决方案。
-            
-            问题：{query}
-            
-            假设答案："""
+            HYDE_TEMPLATE_V2
         )
         
-        fmt_prompt = hyde_prompt.format(query=query)
+        fmt_prompt = hyde_prompt.format(query_str=query)
         response = await self.llm.acomplete(fmt_prompt)
         return str(response)
     
     async def rewrite_query(self, query: str) -> str:
         """Query改写策略：将query改写成更清晰、更具体的检索query"""
         rewrite_prompt = PromptTemplate(
-            """请将以下技术问题改写成更适合文档检索的query形式，保持技术术语的准确性：
-            
-            原始问题：{query}
-            
-            改写后的query："""
+            REWRITE_TEMPLATE
         )
         
-        fmt_prompt = rewrite_prompt.format(query=query)
+        fmt_prompt = rewrite_prompt.format(query_str=query)
         response = await self.llm.acomplete(fmt_prompt)
         return str(response)
     
     async def expand_query(self, query: str) -> str:
         """Query扩展策略：生成相关的同义词和技术术语"""
         expand_prompt = PromptTemplate(
-            """请为以下技术问题生成相关的同义词、技术术语和扩展query，用于改进文档检索效果：
-            
-            原始问题：{query}
-            
-            扩展后的query（包含相关术语）："""
+            EXPAND_TEMPLATE
         )
         
-        fmt_prompt = expand_prompt.format(query=query)
+        fmt_prompt = expand_prompt.format(query_str=query)
         response = await self.llm.acomplete(fmt_prompt)
         return str(response)
 

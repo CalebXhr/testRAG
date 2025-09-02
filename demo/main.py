@@ -157,7 +157,7 @@ async def main():
     # 处理结果,
     import os
     import datetime
-    answers = [{"keyword_hit_score": all_keyword_acc, "config": str(config)}]
+    answers = [{"keyword_hit_score": all_keyword_acc, "config": config}]
     for query, result, keyword_acc, keyword_hit in zip(queries, results, keyword_accs, keyword_hits):
         answers.append(
             {"id": query["id"], 

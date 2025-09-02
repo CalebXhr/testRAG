@@ -60,15 +60,19 @@ async def generation_with_knowledge_retrieval(
     query_str: str,
     retriever: BaseRetriever,
     llm: LLM,
+    query_transformed: str,
     qa_template: str = QA_TEMPLATE,
     reranker: BaseNodePostprocessor | None = None,
     debug: bool = False,
     progress=None,
 ) -> CompletionResponse:
-    query_bundle = QueryBundle(query_str=query_str)
+    query_bundle = QueryBundle(query_str=query_transformed)
     node_with_scores = await retriever.aretrieve(query_bundle)
     if debug:
-        print(f"retrieved:\n{node_with_scores}\n------")
+        # print(f"retrieved:\n{node_with_scores}\n------")
+        print(f"retrieved {len(node_with_scores)} nodes")
+        for node in node_with_scores:
+            print(node)
     if reranker:
         node_with_scores = reranker.postprocess_nodes(node_with_scores, query_bundle)
         if debug:
@@ -79,6 +83,8 @@ async def generation_with_knowledge_retrieval(
     fmt_qa_prompt = PromptTemplate(qa_template).format(
         context_str=context_str, query_str=query_str
     )
+    if debug:
+        print(f"qa_prompt:\n{fmt_qa_prompt}\n------")
     ret = await llm.acomplete(fmt_qa_prompt)
     if progress:
         progress.update(1)

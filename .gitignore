@@ -196,3 +196,7 @@ pyrightconfig.json
 demo/BAAI/
 
 demo/data/
+demo/qdrant_data/
+.DS_Store
+storage.sqlite
+.lock

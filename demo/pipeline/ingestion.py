@@ -51,12 +51,13 @@ async def build_vector_store(
 ) -> tuple[AsyncQdrantClient, QdrantVectorStore]:
     client = AsyncQdrantClient(
         # url=config["QDRANT_URL"],
-        location=":memory:"
+        # location=":memory:"
+        path=config["qdrant_path"]
     )
     if reindex:
         try:
             await client.delete_collection(config["COLLECTION_NAME"] or "aiops24")
-        except UnexpectedResponse as e:
+        except (UnexpectedResponse, ValueError) as e:
             print(f"Collection not found: {e}")
 
     try:
@@ -66,7 +67,7 @@ async def build_vector_store(
                 size=config["VECTOR_SIZE"] or 1024, distance=models.Distance.DOT
             ),
         )
-    except UnexpectedResponse:
+    except (UnexpectedResponse, ValueError) as e:
         print("Collection already exists")
     return client, QdrantVectorStore(
         aclient=client,

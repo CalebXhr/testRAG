@@ -1,0 +1,158 @@
+[
+  {
+    "id": 21,
+    "query": "EMSPlus的Reporting局流量报表的功能有哪些",
+    "answer": "支持分不同时间粒度（15min/小时/天/周/月），按网元、APN、RAT、PLMN、位置（包括 区域、小区等）等多个维度进行分析，分析指标包括总流量、上行流量、下行流量、上行 流速、下行流速、连接数、连接时长等。并可以通过趋势分析、TOP分析等手段，结合图 形直观呈现",
+    "document": "emsplus",
+    "keywords": [
+      "时间粒度",
+      "网元",
+      "APN",
+      "RAT",
+      "PLMN",
+      "位置",
+      "总流量",
+      "上行流量",
+      "下行流量",
+      "上行流速",
+      "下行流速",
+      "连接数",
+      "连接时长",
+      "趋势分析",
+      "TOP分析",
+      "图形"
+    ]
+  },
+  {
+    "id": 23,
+    "query": "故障来源有哪些？",
+    "answer": "用户投诉、日志系统、例行维护中发现、其它来源。",
+    "document": "emsplus",
+    "keywords": [
+      "用户投诉",
+      "日志系统",
+      "例行维护",
+      "故障来源"
+    ]
+  },
+  {
+    "id": 30,
+    "query": "如何实现对MU指定需要存储的字段数据",
+    "answer": "可使用ADD MUSAVECFG命令，配置MU需要存储并最终入库的字段。",
+    "document": "emsplus",
+    "keywords": [
+      "ADD MUSAVECFG"
+    ]
+  },
+  {
+    "id": 31,
+    "query": "怎么调整通用查询结果中列的顺序",
+    "answer": "在专家模式中执行通用日志查询，在结果表格的最下方有列显示顺序按钮，点击该按钮后在显示的列名上进行拖动以调整列的顺序。",
+    "document": "emsplus",
+    "keywords": [
+      "专家模式",
+      "通用日志查询",
+      "结果表格",
+      "列显示顺序按钮",
+      "拖动"
+    ]
+  },
+  {
+    "id": 33,
+    "query": "EMSPlus可以接收哪些类型的数据？",
+    "answer": "消息类型和文件类型",
+    "document": "emsplus",
+    "keywords": [
+      "消息类型",
+      "文件类型"
+    ]
+  },
+  {
+    "id": 35,
+    "query": "EMSPlus出现告警后处理办法有哪些？",
+    "answer": "查看告警并参考处理意见，然后定位，联系相关人员及时定位，然后确认/反确认告警",
+    "document": "emsplus",
+    "keywords": [
+      "告警",
+      "处理意见",
+      "定位",
+      "相关人员",
+      "确认",
+      "反确认告警"
+    ]
+  },
+  {
+    "id": 36,
+    "query": "故障类别有哪些？",
+    "answer": "硬件设备故障、电源故障、传输网故障、数据修改、其它故障。",
+    "document": "emsplus",
+    "keywords": [
+      "硬件设备故障",
+      "电源故障",
+      "传输网故障",
+      "数据修改",
+      "其它故障"
+    ]
+  },
+  {
+    "id": 38,
+    "query": "如何查询MDS节点IP地址？",
+    "answer": "cat /ubas/clustershell/groups | grep \"MDS\"",
+    "document": "emsplus",
+    "keywords": [
+      "cat /ubas/clustershell/groups | grep \"MDS\""
+    ]
+  },
+  {
+    "id": 42,
+    "query": "EMSPlus Logging产品架构中数据分发层的功能是什么？",
+    "answer": "提供消息分发服务。FTU将文件转换为消息分发到不同的MDS节点上，MDS则按照配置的不同 分发策略，将数据分发到指定的数据采集单元。",
+    "document": "emsplus",
+    "keywords": [
+      "消息分发服务",
+      "FTU",
+      "MDS节点",
+      "分发策略",
+      "数据采集单元"
+    ]
+  },
+  {
+    "id": 45,
+    "query": "EMSPlus支持MAN节点扩容吗？",
+    "answer": "不支持",
+    "document": "emsplus",
+    "keywords": [
+      "不支持"
+    ]
+  },
+  {
+    "id": 46,
+    "query": "EMSPlus_HeartBeat_NET如何进行IP地址规划",
+    "answer": "对于LN-DL-ZSL-RP0002B-A-MANO-ZE-EMSPLUS01-B-VNET-HB1-NET平面，vlan是490，IP段是192.168.54.0/29，对于LN-DL-ZSL-RP0002B-A-MANO-ZE-EMSPLUS01-B-VNET-HB2-NET，vlan是491，IP段是192.168.54.8/29",
+    "document": "emsplus",
+    "keywords": [
+      "LN-DL-ZSL-RP0002B-A-MANO-ZE-EMSPLUS01-B-VNET-HB1-NET",
+      "vlan",
+      "490",
+      "IP段",
+      "192.168.54.0/29",
+      "192.168.54.8/29",
+      "LN-DL-ZSL-RP0002B-A-MANO-ZE-EMSPLUS01-B-VNET-HB2-NET",
+      "491"
+    ]
+  },
+  {
+    "id": 49,
+    "query": "如何查询指定用户详单？",
+    "answer": "1、在通用日志查询页面，输入IMSI或是MSISDN，或是在detail区域选择指定的IMSI鼠标右键添加到高级查询条件\n2、概要分析下钻，自带IMSI等查询条件",
+    "document": "emsplus",
+    "keywords": [
+      "IMSI",
+      "MSISDN",
+      "通用日志查询页面",
+      "detail区域",
+      "高级查询条件",
+      "概要分析下钻"
+    ]
+  }
+]

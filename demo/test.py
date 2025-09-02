@@ -10,14 +10,14 @@ client = OpenAI(
   api_key="sk-y8F8vm4SxBUy8MZC9fB7D1F29943429e98C3F64f858532C0"
 )
 
-for i in range(10):
-    response = client.embeddings.create(
-    model="bge-m3",
-    input=["你好"],
-    )
+# for i in range(10):
+response = client.embeddings.create(
+model="bge-m3",
+input=["你好"],
+)
 
-    print(f"embedding {i}:")
-    print(response.data[0].embedding[:5])
+print(f"embedding:")
+print(response.data[0].embedding[:5])
 
 
 # response = client.chat.completions.create(

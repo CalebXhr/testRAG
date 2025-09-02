@@ -88,5 +88,5 @@ async def generation_with_knowledge_retrieval(
     ret = await llm.acomplete(fmt_qa_prompt)
     if progress:
         progress.update(1)
-    return ret
+    return ret, node_with_scores, fmt_qa_prompt
 

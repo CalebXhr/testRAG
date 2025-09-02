@@ -17,7 +17,8 @@ from pipeline.ingestion import build_pipeline, build_vector_store, read_data
 from pipeline.qa import read_jsonl, save_answers
 from pipeline.rag import QdrantRetriever, generation_with_knowledge_retrieval
 from custom.query_transform import QueryTransformer, MultiQueryTransformer
-
+from typing import Iterable
+import jsonlines
 
 async def main():
     config = dotenv_values(".env")
@@ -80,7 +81,7 @@ async def main():
         )
         print(len(data))
 
-    retriever = QdrantRetriever(vector_store, embed_model, similarity_top_k=3)
+    retriever = QdrantRetriever(vector_store, embed_model, similarity_top_k=int(config["similarity_top_k"]))
 
     # queries = read_jsonl("question_head3.jsonl")
 
@@ -97,8 +98,8 @@ async def main():
     # 生成答案
     print(f"Start generating answers with {transform_strategy} strategy...")
 
-    results = []
-    for query in tqdm(queries, total=len(queries)):
+    # 定义异步函数处理每个查询，包含query转换和知识检索，返回答案、节点、prompt、转换后的query
+    async def process_query(query):
         if transform_strategy == "none":
             # 不使用query转换
             transformed_query = query["query"]
@@ -109,27 +110,42 @@ async def main():
             )
         # print(f"原始query: {query['query']}")
         # print(f"转换后的query: {transformed_query}")
-        result = await generation_with_knowledge_retrieval(
+        return await generation_with_knowledge_retrieval(
             query["query"], retriever, llm, transformed_query
-        )
-        results.append(result)
+        ) + (transformed_query,)
 
+    # 使用asyncio.gather并行执行所有查询
+    tasks = [process_query(query) for query in queries]
+    results = await tqdm.gather(*tasks, total=len(queries))
+
+
+    # 计算指标, 关键词准确率, 语义相似度准确率
     all_keyword_acc = 0
     all_sim_acc = 0
+    keyword_accs = []
+    keyword_hits = []
     N = 0 
     for answer, gt_obj in tqdm(zip(results, queries)):
         # answer = answer_obj['answer']
         keywords = gt_obj['keywords']
         gt = gt_obj['answer']
         doc = gt_obj["document"] #"document": "emsplus",
+        hits = []
         #print("-----------------------------")
         M = len(keywords)
         N += 1
         keyword_acc = 0
         for keyword in keywords:
-            if keyword in answer.text:
+            if keyword in answer[0].text:
                 keyword_acc += 1
+                hits.append("1")
+            else:
+                hits.append("0")
         keyword_acc /= M
+        keyword_accs.append(keyword_acc)
+        keyword_hits.append(hits)
+        print("keywords:", keywords)
+        print("hits:", hits)
         all_keyword_acc += keyword_acc
     all_keyword_acc /= N
     all_sim_acc /= N
@@ -138,9 +154,37 @@ async def main():
     print("average acc:", acc * 100)
     print("-----")
 
-    # 处理结果
-    save_answers(queries, results, "emsplus_result.jsonl")
+    # 处理结果,
+    import os
+    import datetime
+    answers = [{"keyword_hit_score": all_keyword_acc, "config": str(config)}]
+    for query, result, keyword_acc, keyword_hit in zip(queries, results, keyword_accs, keyword_hits):
+        answers.append(
+            {"id": query["id"], 
+            "query": query["query"], 
+            "expected_answer": query["answer"], 
+            "answer": result[0].text,
+            "keyword_acc": keyword_acc,
+            "key_words": [query["keywords"][i] + "----" + keyword_hit[i] for i in range(len(query["keywords"]))],
+            "node_with_scores": [str(node) for node in result[1]],
+            "fmt_qa_prompt": result[2],
+            "transformed_query": result[3],
+            }
+        )
 
+    answer_file = config["answer_file"]
+    if not answer_file:
+        raise ValueError("answer_file 在 config 中未正确配置")
+    if os.path.exists(os.path.exists(answer_file)):
+        print("answer_file 所在目录已存在")
+        file_names = answer_file.split(".")
+        current_time = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        answer_file = file_names[0] + "_" + current_time + "." + file_names[1]
+
+    with open(answer_file, "w", encoding="utf-8") as f:
+        # ensure_ascii=False 确保中文等非ASCII字符正常显示
+        # indent=2 增加缩进，使JSON文件更易读
+        json.dump(answers, f, ensure_ascii=False, indent=2)
 
 if __name__ == "__main__":
     asyncio.run(main())

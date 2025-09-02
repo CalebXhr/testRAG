@@ -200,3 +200,4 @@ demo/qdrant_data/
 .DS_Store
 storage.sqlite
 .lock
+result/

@@ -9,6 +9,7 @@ from llama_index.embeddings.openai import OpenAIEmbedding
 from llama_index.embeddings.openai_like import OpenAILikeEmbedding
 from llama_index.llms.ollama import Ollama
 from llama_index.llms.openai_like import OpenAILike
+from llama_index.postprocessor.cohere_rerank import CohereRerank
 # from llama_index.llms.openai import OpenAI
 from qdrant_client import models
 from tqdm.asyncio import tqdm
@@ -35,21 +36,28 @@ async def main():
 
     llm = OpenAILike(
         model=config["llm_model"], 
-        api_base=config["api_base_url"],
+        api_base=config["api_base_url"]+"/v1",
         api_key=config["api_key"],
         is_chat_model=True,
-    )
+    )       
 
     # response = llm.complete("请介绍一下你自己")
     # print(str(response))
 
     embed_model = OpenAILikeEmbedding(
         model_name=config["embed_model"],
-        api_base=config["api_base_url"],
+        api_base=config["api_base_url"] + "/v1",
         api_key=config["api_key"],
         is_query_mode=True, # Improves performance for query embeddings
         max_retries=10, # Number of retries on server timeouts
         timeout=60.0, # Timeout for each API call
+    )
+
+    rerank_model = CohereRerank(
+        model=config["rerank_model"],
+        base_url=config["api_base_url"],
+        api_key=config["api_key"],
+        top_n=int(config["rerank_top_k"]),
     )
 
     # text_embedding = embed_model.get_text_embedding("你好")
@@ -111,7 +119,7 @@ async def main():
         # print(f"原始query: {query['query']}")
         # print(f"转换后的query: {transformed_query}")
         return await generation_with_knowledge_retrieval(
-            query["query"], retriever, llm, transformed_query
+            query["query"], retriever, llm, transformed_query, reranker=rerank_model if config["rerank_model"] != "none" else None
         ) + (transformed_query,)
 
     # 使用asyncio.gather并行执行所有查询

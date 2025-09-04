@@ -5,19 +5,19 @@ from openai import OpenAI
 #   api_key="gpustack_61da936d2d80a42e_28069e55d2f8948c9c59267c652c5281"
 # )
 
-client = OpenAI(
-  base_url="http://172.21.111.30:3006/v1", 
-  api_key="sk-y8F8vm4SxBUy8MZC9fB7D1F29943429e98C3F64f858532C0"
-)
+# client = OpenAI(
+#   base_url="http://172.21.111.30:3006/v1", 
+#   api_key="sk-y8F8vm4SxBUy8MZC9fB7D1F29943429e98C3F64f858532C0"
+# )
 
-# for i in range(10):
-response = client.embeddings.create(
-model="bge-m3",
-input=["你好"],
-)
+# # for i in range(10):
+# response = client.embeddings.create(
+# model="bge-m3",
+# input=["你好"],
+# )
 
-print(f"embedding:")
-print(response.data[0].embedding[:5])
+# print(f"embedding:")
+# print(response.data[0].embedding[:5])
 
 
 # response = client.chat.completions.create(
@@ -59,3 +59,14 @@ from llama_index.llms.openai_like import OpenAILike
 #   "model": "bge-m3",
 #   "input": ["你好"]
 # }'
+
+from llama_index.postprocessor.cohere_rerank import CohereRerank
+
+rerank_model = CohereRerank(
+    model="bge-rerank",
+    base_url="http://10.254.222.172:9090/v1",
+    api_key="gpustack_61da936d2d80a42e_28069e55d2f8948c9c59267c652c5281",
+    max_retries=10, # Number of retries on server timeouts
+    timeout=60.0, # Timeout for each API call
+)
+

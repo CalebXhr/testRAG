@@ -66,6 +66,7 @@ async def generation_with_knowledge_retrieval(
     reranker: BaseNodePostprocessor | None = None,
     debug: bool = False,
     progress=None,
+    context_strategy: str = "default"
 ) -> CompletionResponse:
     query_bundle = QueryBundle(query_str=query_transformed or query_str)
     node_with_scores = await retriever.aretrieve(query_bundle)
@@ -78,9 +79,7 @@ async def generation_with_knowledge_retrieval(
         node_with_scores = reranker.postprocess_nodes(node_with_scores, query_bundle)
         if debug:
             print(f"reranked:\n{node_with_scores}\n------")
-    context_str = "\n\n".join(
-        [f"{node.metadata['document_title']}: {node.text}" for node in node_with_scores]
-    )
+    context_str = build_context_str(node_with_scores, context_strategy)
     fmt_qa_prompt = PromptTemplate(qa_template).format(
         context_str=context_str, query_str=query_str
     )
@@ -90,4 +89,43 @@ async def generation_with_knowledge_retrieval(
     if progress:
         progress.update(1)
     return ret, node_with_scores, fmt_qa_prompt
+
+
+def build_context_str(node_with_scores: List[NodeWithScore], strategy: str = "default") -> str:
+    """Build context string from retrieved nodes based on specified strategy.
+    
+    Args:
+        node_with_scores: List of nodes with similarity scores
+        strategy: Context building strategy
+            - "default": document_title + text
+            - "with_path": document_title + text + file_path
+            - "with_score": document_title + text + similarity_score
+            - "full": all available metadata + text
+            - "key_value": key-value format with file_path, title, and text
+    """
+    context_parts = []
+    
+    for node in node_with_scores:
+        if strategy == "default":
+            part = f"{node.metadata.get('document_title', 'Unknown')}: {node.text}"
+        elif strategy == "with_path":
+            file_path = node.metadata.get('file_path', 'Unknown')
+            part = f"{file_path}: {node.metadata.get('document_title', 'Unknown')}: {node.text}"
+        elif strategy == "with_score":
+            score = getattr(node, 'score', 0.0)
+            part = f"{node.metadata.get('document_title', 'Unknown')} (Score: {score:.3f}): {node.text}"
+        elif strategy == "full":
+            metadata_str = ", ".join([f"{k}: {v}" for k, v in node.metadata.items()])
+            score = getattr(node, 'score', 0.0)
+            part = f"Metadata: {metadata_str}, Score: {score:.3f}\nText: {node.text}"
+        elif strategy == "key_value":
+            file_path = node.metadata.get('file_path', 'Unknown')
+            title = node.metadata.get('document_title', 'Unknown')
+            part = f"file_path: {file_path}\ntitle: {title}\ntext: {node.text}"
+        else:
+            part = f"{node.metadata.get('document_title', 'Unknown')}: {node.text}"
+        
+        context_parts.append(part)
+    
+    return "\n\n".join(context_parts)
 

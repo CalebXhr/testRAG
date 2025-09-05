@@ -119,7 +119,9 @@ async def main():
         # print(f"原始query: {query['query']}")
         # print(f"转换后的query: {transformed_query}")
         return await generation_with_knowledge_retrieval(
-            query["query"], retriever, llm, transformed_query, reranker=rerank_model if config["rerank_model"] != "none" else None
+            query["query"], retriever, llm, transformed_query, 
+            reranker=rerank_model if config["rerank_model"] != "none" else None,
+            context_strategy=config["context_strategy"],
         ) + (transformed_query,)
 
     # 使用asyncio.gather并行执行所有查询

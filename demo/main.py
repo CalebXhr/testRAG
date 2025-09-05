@@ -18,6 +18,7 @@ from pipeline.ingestion import build_pipeline, build_vector_store, read_data
 from pipeline.qa import read_jsonl, save_answers
 from pipeline.rag import QdrantRetriever, generation_with_knowledge_retrieval
 from custom.query_transform import QueryTransformer, MultiQueryTransformer
+from custom.template import QA_TEMPLATE, QA_TEMPLATE_2
 from typing import Iterable
 import jsonlines
 
@@ -120,8 +121,10 @@ async def main():
         # print(f"转换后的query: {transformed_query}")
         return await generation_with_knowledge_retrieval(
             query["query"], retriever, llm, transformed_query, 
+            qa_template=QA_TEMPLATE_2,
             reranker=rerank_model if config["rerank_model"] != "none" else None,
             context_strategy=config["context_strategy"],
+            nothink_mode=True if config["nothink_mode"] == "True" else False
         ) + (transformed_query,)
 
     # 使用asyncio.gather并行执行所有查询
@@ -146,7 +149,7 @@ async def main():
         N += 1
         keyword_acc = 0
         for keyword in keywords:
-            if keyword in answer[0].text:
+            if keyword in answer[0].text.split("</think>")[-1]:
                 keyword_acc += 1
                 hits.append("1")
             else:

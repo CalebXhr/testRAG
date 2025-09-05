@@ -17,7 +17,7 @@ from llama_index.core.schema import NodeWithScore
 from llama_index.core.base.llms.types import CompletionResponse
 from llama_index.postprocessor.cohere_rerank import CohereRerank
 
-from custom.template import QA_TEMPLATE
+from custom.template import QA_TEMPLATE, QA_TEMPLATE_2
 
 
 class QdrantRetriever(BaseRetriever):
@@ -66,7 +66,8 @@ async def generation_with_knowledge_retrieval(
     reranker: BaseNodePostprocessor | None = None,
     debug: bool = False,
     progress=None,
-    context_strategy: str = "default"
+    context_strategy: str = "default",
+    nothink_mode: bool = False
 ) -> CompletionResponse:
     query_bundle = QueryBundle(query_str=query_transformed or query_str)
     node_with_scores = await retriever.aretrieve(query_bundle)
@@ -83,6 +84,9 @@ async def generation_with_knowledge_retrieval(
     fmt_qa_prompt = PromptTemplate(qa_template).format(
         context_str=context_str, query_str=query_str
     )
+    
+    if nothink_mode:
+        fmt_qa_prompt += "\n/no_think"
     if debug:
         print(f"qa_prompt:\n{fmt_qa_prompt}\n------")
     ret = await llm.acomplete(fmt_qa_prompt)

@@ -14,9 +14,9 @@ from llama_index.postprocessor.cohere_rerank import CohereRerank
 from qdrant_client import models
 from tqdm.asyncio import tqdm
 
-from pipeline.ingestion import build_pipeline, build_vector_store, read_data
+from pipeline.ingestion import build_pipeline, build_vector_store, read_data, build_bm25_index, load_bm25_index
 from pipeline.qa import read_jsonl, save_answers
-from pipeline.rag import QdrantRetriever, generation_with_knowledge_retrieval
+from pipeline.rag import QdrantRetriever, BM25Retriever, generation_with_knowledge_retrieval
 from custom.query_transform import QueryTransformer, MultiQueryTransformer
 from custom.template import QA_TEMPLATE, QA_TEMPLATE_2
 from typing import Iterable
@@ -91,6 +91,24 @@ async def main():
         print(len(data))
 
     retriever = QdrantRetriever(vector_store, embed_model, similarity_top_k=int(config["similarity_top_k"]))
+    
+    # 初始化BM25检索器
+    bm25_retriever = None
+    if config.get("use_bm25", "False").lower() == "true":
+        # 加载或构建BM25索引
+        bm25_docs, bm25_metadata = load_bm25_index(config.get("bm25_index_path", "bm25_index.json"))
+        if bm25_docs is None:
+            # 如果索引不存在，构建新的索引
+            data = read_data(config["data_dir"])
+            bm25_docs, bm25_metadata = build_bm25_index(data, config.get("bm25_index_path", "bm25_index.json"))
+            print(f"构建了BM25索引，包含 {len(bm25_docs)} 个文档")
+        
+        bm25_retriever = BM25Retriever(
+            documents=bm25_docs,
+            metadata_list=bm25_metadata,
+            similarity_top_k=int(config.get("bm25_top_k", "2"))
+        )
+        print("BM25检索器初始化完成")
 
     # queries = read_jsonl("question_head3.jsonl")
 
@@ -124,11 +142,16 @@ async def main():
             qa_template=QA_TEMPLATE_2,
             reranker=rerank_model if config["rerank_model"] != "none" else None,
             context_strategy=config["context_strategy"],
-            nothink_mode=True if config["nothink_mode"] == "True" else False
+            nothink_mode=True if config["nothink_mode"] == "True" else False,
+            bm25_retriever=bm25_retriever,
+            use_hybrid=True if config.get("use_hybrid", "False").lower() == "true" else False,
+            use_bm25_only=True if config.get("use_bm25_only", "False").lower() == "true" else False,
+            hybrid_alpha=float(config.get("hybrid_alpha", "0.5"))
         ) + (transformed_query,)
 
     # 使用asyncio.gather并行执行所有查询
-    tasks = [process_query(query) for query in queries]
+    # tasks = [process_query(query) for query in queries]
+    tasks = [process_query(queries[0])]
     results = await tqdm.gather(*tasks, total=len(queries))
 
 

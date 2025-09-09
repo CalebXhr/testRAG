@@ -22,7 +22,22 @@ use_hybrid=False  # 是否使用混合检索
 hybrid_alpha=0.5  # 混合检索权重（向量检索权重，0-1之间）
 bm25_top_k=2  # BM25检索top-k
 bm25_index_path=bm25_index.json  # BM25索引文件路径
+bm25_title_weight=2.0  # 标题权重（默认2.0，表示标题匹配的权重是正文的2倍）
+bm25_content_weight=1.0  # 正文权重（默认1.0）
+bm25_stopwords_file=stopwords.txt  # 停用词表文件路径
 ```
+
+### 新功能说明
+
+1. **标题权重调节**：
+   - `bm25_title_weight`：控制标题匹配的权重，默认2.0表示标题匹配的权重是正文的2倍
+   - `bm25_content_weight`：控制正文匹配的权重，默认1.0
+   - 当查询词出现在文档标题中时，会显著提高该文档的检索分数
+
+2. **停用词过滤**：
+   - `bm25_stopwords_file`：指定停用词表文件路径
+   - 停用词表包含常见无意义词汇，过滤后可以提高检索准确性和效率
+   - 默认使用项目根目录下的 `stopwords.txt` 文件
 
 ## 使用方法
 
@@ -131,6 +146,27 @@ response, nodes, prompt = await generation_with_knowledge_retrieval(
     use_hybrid=True,
     hybrid_alpha=0.5
 )
+
+# 使用增强的BM25检索器（自定义权重和停用词）
+from pipeline.rag import BM25Retriever
+
+bm25_retriever_enhanced = BM25Retriever(
+    documents=bm25_docs,
+    metadata_list=bm25_metadata,
+    similarity_top_k=3,
+    title_weight=3.0,  # 提高标题权重
+    content_weight=1.0,
+    stopwords_file="stopwords.txt"  # 使用停用词过滤
+)
+
+# 使用增强的BM25检索器生成答案
+response, nodes, prompt = await generation_with_knowledge_retrieval(
+    query_str="查询内容",
+    retriever=vector_retriever,
+    llm=llm,
+    bm25_retriever=bm25_retriever_enhanced,
+    use_bm25_only=True
+)
 ```
 
 ## 性能特点
@@ -158,8 +194,9 @@ response, nodes, prompt = await generation_with_knowledge_retrieval(
 
 ## 示例脚本
 
-我们提供了一个示例脚本 `bm25_example.py`，演示了如何使用各种检索方式：
+我们提供了两个示例脚本：
 
+### 1. 基本BM25示例
 ```bash
 python bm25_example.py
 ```
@@ -170,6 +207,16 @@ python bm25_example.py
 - 混合检索结果
 - 使用单独BM25检索生成答案
 - 使用混合检索生成答案
+
+### 2. 增强BM25功能测试
+```bash
+python test_bm25_enhanced.py
+```
+
+这个脚本会测试新添加的增强功能：
+- 标题权重调节效果
+- 停用词过滤效果
+- 不同配置下的检索结果对比
 
 ## 注意事项
 

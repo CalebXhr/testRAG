@@ -14,7 +14,7 @@ from llama_index.postprocessor.cohere_rerank import CohereRerank
 from qdrant_client import models
 from tqdm.asyncio import tqdm
 
-from pipeline.ingestion import build_pipeline, build_vector_store, read_data, build_bm25_index, load_bm25_index
+from pipeline.ingestion import build_pipeline, build_bm25_pipeline, build_vector_store, read_data, build_bm25_index, load_bm25_index
 from pipeline.qa import read_jsonl, save_answers
 from pipeline.rag import QdrantRetriever, BM25Retriever, generation_with_knowledge_retrieval
 from custom.query_transform import QueryTransformer, MultiQueryTransformer
@@ -82,13 +82,16 @@ async def main():
             collection_name=config["COLLECTION_NAME"] or "aiops24",
             optimizer_config=models.OptimizersConfigDiff(indexing_threshold=0),
         )
-        await pipeline.arun(documents=data, show_progress=True, num_workers=1)
+        nodes = await pipeline.arun(documents=data, show_progress=True, num_workers=1)
         # 恢复实时索引
         await client.update_collection(
             collection_name=config["COLLECTION_NAME"] or "aiops24",
             optimizer_config=models.OptimizersConfigDiff(indexing_threshold=20000),
         )
         print(len(data))
+        
+        # 保存处理后的nodes用于后续BM25索引构建
+        processed_nodes = nodes
 
     retriever = QdrantRetriever(vector_store, embed_model, similarity_top_k=int(config["similarity_top_k"]))
     
@@ -99,14 +102,24 @@ async def main():
         bm25_docs, bm25_metadata = load_bm25_index(config.get("bm25_index_path", "bm25_index.json"))
         if bm25_docs is None:
             # 如果索引不存在，构建新的索引
-            data = read_data(config["data_dir"])
-            bm25_docs, bm25_metadata = build_bm25_index(data, config.get("bm25_index_path", "bm25_index.json"))
+            if 'processed_nodes' in locals() and processed_nodes:
+                # 直接使用处理好的nodes构建BM25索引
+                bm25_docs, bm25_metadata = build_bm25_index(processed_nodes, config.get("bm25_index_path", "bm25_index.json"))
+            else:
+                # 如果没有处理好的nodes，则构建pipeline处理数据
+                data = read_data(config["data_dir"])
+                bm25_pipeline = build_bm25_pipeline(llm)
+                bm25_nodes = await bm25_pipeline.arun(documents=data, show_progress=True, num_workers=1)
+                bm25_docs, bm25_metadata = build_bm25_index(bm25_nodes, config.get("bm25_index_path", "bm25_index.json"))
             print(f"构建了BM25索引，包含 {len(bm25_docs)} 个文档")
         
         bm25_retriever = BM25Retriever(
             documents=bm25_docs,
             metadata_list=bm25_metadata,
-            similarity_top_k=int(config.get("bm25_top_k", "2"))
+            similarity_top_k=int(config.get("bm25_top_k", "2")),
+            title_weight=float(config.get("bm25_title_weight", "2.0")),
+            content_weight=float(config.get("bm25_content_weight", "1.0")),
+            stopwords_file=config.get("bm25_stopwords_file", "stopwords.txt")
         )
         print("BM25检索器初始化完成")
 
@@ -150,8 +163,8 @@ async def main():
         ) + (transformed_query,)
 
     # 使用asyncio.gather并行执行所有查询
-    # tasks = [process_query(query) for query in queries]
-    tasks = [process_query(queries[0])]
+    tasks = [process_query(query) for query in queries]
+    # tasks = [process_query(queries[0])]
     results = await tqdm.gather(*tasks, total=len(queries))
 
 

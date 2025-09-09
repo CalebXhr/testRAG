@@ -48,14 +48,79 @@ def build_pipeline(
     return IngestionPipeline(transformations=transformation, vector_store=vector_store)
 
 
-def build_bm25_index(documents: list[Document], index_path: str = "bm25_index.json"):
-    """构建BM25索引并保存到文件"""
+def build_bm25_pipeline(
+    llm: LLM = None,
+    template: str = None,
+) -> IngestionPipeline:
+    """构建专门用于BM25索引的pipeline，不需要embedding步骤"""
+    transformation = [
+        SentenceSplitter(chunk_size=1024, chunk_overlap=50),
+        CustomTitleExtractor(metadata_mode=MetadataMode.EMBED),
+        CustomFilePathExtractor(last_path_length=4, metadata_mode=MetadataMode.EMBED),
+        # SummaryExtractor(
+        #     llm=llm,
+        #     metadata_mode=MetadataMode.EMBED,
+        #     prompt_template=template or SUMMARY_EXTRACT_TEMPLATE,
+        # ),
+    ]
+
+    return IngestionPipeline(transformations=transformation)
+
+
+
+def build_bm25_index(documents, index_path: str = "bm25_index.json"):
+    """构建BM25索引并保存到文件
+    
+    支持两种输入类型：
+    1. list[Document] - 原始文档对象
+    2. list[TextNode] - 处理后的节点对象
+    
+    索引文本将包含文档内容、文件路径和标题信息
+    """
     doc_texts = []
     metadata_list = []
     
     for doc in documents:
-        doc_texts.append(doc.text)
-        metadata_list.append(doc.metadata)
+        # 检查对象类型并相应处理
+        if hasattr(doc, 'text') and hasattr(doc, 'metadata'):
+            # Document或TextNode对象
+            metadata = doc.metadata
+            # 构建包含路径和标题的增强文本
+            enhanced_text = doc.text
+            if metadata:
+                # 添加文件路径信息
+                if 'file_path' in metadata:
+                    enhanced_text = f"文件路径: {metadata['file_path']}\n{enhanced_text}"
+                # 添加标题信息
+                if 'document_title' in metadata:
+                    enhanced_text = f"标题: {metadata['document_title']}\n{enhanced_text}"
+                # 添加文档名称信息
+                if 'document_name' in metadata:
+                    enhanced_text = f"文档名称: {metadata['document_name']}\n{enhanced_text}"
+            
+            doc_texts.append(enhanced_text)
+            metadata_list.append(metadata)
+        elif isinstance(doc, dict) and 'text' in doc and 'metadata' in doc:
+            # 字典格式
+            metadata = doc['metadata']
+            enhanced_text = doc['text']
+            if metadata:
+                # 添加文件路径信息
+                if 'file_path' in metadata:
+                    enhanced_text = f"文件路径: {metadata['file_path']}\n{enhanced_text}"
+                # 添加标题信息
+                if 'title' in metadata:
+                    enhanced_text = f"标题: {metadata['title']}\n{enhanced_text}"
+                # 添加文档名称信息
+                if 'document_name' in metadata:
+                    enhanced_text = f"文档名称: {metadata['document_name']}\n{enhanced_text}"
+            
+            doc_texts.append(enhanced_text)
+            metadata_list.append(metadata)
+        else:
+            # 未知类型，尝试转换为字符串
+            doc_texts.append(str(doc))
+            metadata_list.append({})
     
     bm25_data = {
         'documents': doc_texts,

@@ -134,3 +134,8 @@
 - 总条目数可通过调整每个三级模块下的子过程数量轻松达到 **500+ 行**。
 
 是否需要我为您继续展开每个三级模块下的详细子过程列表（每行一条）？我可以输出为 Excel 或 Markdown 表格格式。
+
+
+for i, item in enumerate(self._metadata_list):
+    if item["document_title"] == "流量报表":
+        print(i, item)

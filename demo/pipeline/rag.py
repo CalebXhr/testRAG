@@ -68,31 +68,89 @@ class BM25Retriever(BaseRetriever):
         documents: List[str],
         metadata_list: List[dict],
         similarity_top_k: int = 2,
+        title_weight: float = 2.0,
+        content_weight: float = 1.0,
+        stopwords_file: str = None,
     ) -> None:
         self._documents = documents
         self._metadata_list = metadata_list
         self._similarity_top_k = similarity_top_k
+        self._title_weight = title_weight
+        self._content_weight = content_weight
+        
+        # 加载停用词表
+        self._stopwords = set()
+        if stopwords_file:
+            try:
+                with open(stopwords_file, 'r', encoding='utf-8') as f:
+                    for line in f:
+                        word = line.strip()
+                        if word and not word.startswith('#'):
+                            self._stopwords.add(word)
+                print(f"加载了 {len(self._stopwords)} 个停用词")
+            except FileNotFoundError:
+                print(f"停用词文件 {stopwords_file} 未找到，将不使用停用词过滤")
         
         # 初始化BM25，使用jieba进行中文分词
         import jieba
-        tokenized_docs = [list(jieba.cut(doc)) for doc in documents]
+        tokenized_docs = [self._tokenize_with_stopwords(doc) for doc in documents]
         self._bm25 = BM25Okapi(tokenized_docs)
         super().__init__()
 
     async def _aretrieve(self, query_bundle: QueryBundle) -> List[NodeWithScore]:
         return self._retrieve(query_bundle)
 
+    def _tokenize_with_stopwords(self, text: str) -> List[str]:
+        """使用jieba分词并过滤停用词"""
+        import jieba
+        tokens = list(jieba.cut(text))
+        if self._stopwords:
+            tokens = [token for token in tokens if token not in self._stopwords]
+        return tokens
+
+    def _apply_field_weights(self, scores: np.ndarray, query_tokens: List[str]) -> np.ndarray:
+        """根据字段类型应用权重"""
+        weighted_scores = scores.copy()
+        
+        for i, doc_text in enumerate(self._documents):
+            metadata = self._metadata_list[i]
+            
+            # 检查查询词是否出现在标题中
+            title_tokens = set()
+            if 'document_title' in metadata:
+                title = metadata['document_title']
+                title_tokens = set(self._tokenize_with_stopwords(title))
+            
+            # 计算标题匹配度
+            title_match_count = sum(1 for token in query_tokens if token in title_tokens)
+            
+            if title_match_count > 0:
+                # 如果查询词出现在标题中，增加权重
+                title_boost = 1.0 + (title_match_count / len(query_tokens)) * (self._title_weight - 1.0)
+                weighted_scores[i] *= title_boost
+        
+        return weighted_scores
+
     def _retrieve(self, query_bundle: QueryBundle) -> List[NodeWithScore]:
         import jieba
-        query_tokens = list(jieba.cut(query_bundle.query_str))
+        
+        # 分词并过滤停用词
+        query_tokens = self._tokenize_with_stopwords(query_bundle.query_str)
+        
+        if not query_tokens:
+            return []
+        
         scores = self._bm25.get_scores(query_tokens)
         
+        # 应用字段权重
+        weighted_scores = self._apply_field_weights(scores, query_tokens)
+        
         # 获取top-k结果
-        top_indices = np.argsort(scores)[::-1][:self._similarity_top_k]
+        top_indices = np.argsort(weighted_scores)[::-1][:self._similarity_top_k]
         
         node_with_scores = []
         for idx in top_indices:
-            if scores[idx] > 0:  # 只返回有相关性的结果
+            if weighted_scores[idx] > 0:  # 只返回有相关性的结果
                 # 创建包含文本内容的TextNode对象
                 from llama_index.core.schema import TextNode
                 text_node = TextNode(
@@ -102,7 +160,7 @@ class BM25Retriever(BaseRetriever):
                 
                 node = NodeWithScore(
                     node=text_node,
-                    score=float(scores[idx]),
+                    score=float(weighted_scores[idx]),
                     metadata=self._metadata_list[idx]
                 )
                 node_with_scores.append(node)
